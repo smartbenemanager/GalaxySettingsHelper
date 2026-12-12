@@ -480,6 +480,15 @@ class MainActivity : Activity() {
 
     private fun beginCameraChange(muted: Boolean) {
         refresh()
+        if (WirelessDebuggingControl.enabled(this) == false && !UsbDebuggingControl.hasPermission(this)) {
+            AlertDialog.Builder(this)
+                .setTitle("무선 디버깅 필요")
+                .setMessage("개발자 옵션에서 무선 디버깅을 켜고 돌아와 카메라 무음을 다시 선택해 주세요.")
+                .setNegativeButton("나중에", null)
+                .setPositiveButton("설정 열기") { _, _ -> openWirelessDebugging() }
+                .show()
+            return
+        }
         val operation = PendingOperation { port ->
             val state = PackageControl.changeCameraSound(applicationContext, port, muted)
             OperationResult("카메라 무음 ${if (muted) "켜짐" else "꺼짐"}", state)
@@ -514,23 +523,14 @@ class MainActivity : Activity() {
             showDebuggingPermissionSetup("USB 디버깅")
             return
         }
-        val change = {
-            stopCameraRead()
-            statusToast?.cancel()
-            busy = true
-            refresh()
-            executeOperation {
-                UsbDebuggingControl.change(applicationContext, enabled)
-                OperationResult("USB 디버깅 ${if (enabled) "켜짐" else "꺼짐"}")
-            }
+        stopCameraRead()
+        statusToast?.cancel()
+        busy = true
+        refresh()
+        executeOperation {
+            UsbDebuggingControl.change(applicationContext, enabled)
+            OperationResult("USB 디버깅 ${if (enabled) "켜짐" else "꺼짐"}")
         }
-        if (enabled) change()
-        else AlertDialog.Builder(this)
-            .setTitle("USB 디버깅 끄기")
-            .setMessage("PC의 USB 디버깅 연결이 끊깁니다.\n이 앱에서 다시 켤 수 있습니다.")
-            .setNegativeButton("취소", null)
-            .setPositiveButton("끄기") { _, _ -> change() }
-            .show()
     }
 
     private fun showDebuggingPermissionSetup(feature: String) {

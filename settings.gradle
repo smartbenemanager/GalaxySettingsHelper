@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = 'GalaxyUpdateControl'
+rootProject.name = 'GalaxySettingsHelper'
 include ':app'

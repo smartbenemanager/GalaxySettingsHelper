@@ -2,7 +2,7 @@
 
 갤럭시에서 소프트웨어 업데이트, 카메라 셔터음, USB·무선 디버깅을 한 화면에서 관리하는 Android 앱입니다. Android 11(API 30) 이상에서 실행되며 Shizuku의 무선 ADB 코드를 내장합니다.
 
-처음 설치할 때는 최신 릴리스에서 `GalaxySettingsHelper-버전.apk`를 받습니다. [APK 내려받기](https://github.com/smartbenemanager/GalaxyUpdateControl/releases/latest)
+처음 설치할 때는 최신 릴리스에서 `GalaxySettingsHelper-버전.apk`를 받습니다. [APK 내려받기](https://github.com/smartbenemanager/GalaxySettingsHelper/releases/latest)
 
 ## 기능
 
@@ -37,6 +37,14 @@ adb shell pm grant --user 0 local.goodlock.updatecontrol android.permission.WRIT
 ```
 
 다른 Android 사용자 프로필에 설치했다면 `0` 대신 해당 사용자 ID를 지정합니다.
+
+## 새 휴대전화에서 카메라 무음 사용하기
+
+1. Wi-Fi에 연결하고 개발자 옵션에서 **무선 디버깅**을 켠 채 위의 페어링 단계를 완료합니다.
+2. 앱에서 **카메라 무음**을 켜고 갤럭시 카메라를 다시 엽니다. 앱은 현재 프로필의 셔터음 설정을 쓰고 다시 읽어 적용 여부를 확인합니다. 셔터음 동작은 모델과 소프트웨어에 따라 다를 수 있습니다. [삼성 카메라 셔터음 안내](https://www.samsung.com/us/support/troubleshoot/TSG10001530/)
+3. 무선 디버깅이 꺼져 있을 때도 앱에서 자동으로 준비하려면, 무선 디버깅이 켜져 있을 때 한 번 **권한 설정**을 완료합니다. 이때 부여하는 `WRITE_SECURE_SETTINGS` 권한으로 앱이 작업에 필요한 동안 무선 디버깅을 켜고 이전 상태로 복원합니다.
+
+삼성의 **보안 위험 자동 차단**은 외부 APK 설치와 USB 디버깅 연결에 영향을 줄 수 있습니다. 기기에 차단 안내가 표시되면 삼성 안내에서 적용 범위를 확인합니다. [삼성전자서비스 안내](https://www.samsungsvc.co.kr/solution/1711930)
 
 ## 빌드 및 테스트
 

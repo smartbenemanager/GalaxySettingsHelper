@@ -22,7 +22,7 @@ internal data class AppUpdateAsset(val name: String, val size: Long, val digest:
 internal data class AppUpdateRelease(val version: String, val notes: String, val asset: AppUpdateAsset)
 
 internal object AppUpdates {
-    private const val REPOSITORY = "smartbenemanager/GalaxyUpdateControl"
+    private const val REPOSITORY = "smartbenemanager/GalaxySettingsHelper"
     private const val APK_DIRECTORY = "app-updates"
     private val versionPattern = Regex("[0-9]+(?:\\.[0-9]+){0,2}")
     private val digestPattern = Regex("sha256:[0-9a-fA-F]{64}")
