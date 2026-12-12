@@ -75,11 +75,18 @@ internal object PackageControl {
         return state
     }
 
+    fun verifyConnection(context: Context, port: Int) = withConnection(context, port) { Unit }
+
+    private fun <T> withConnection(context: Context, port: Int, action: (AdbClient) -> T): T =
+        AdbClient(port, key(context)).use { adb ->
+            adb.connect()
+            action(adb)
+        }
+
     private fun command(context: Context, port: Int, command: String): String {
         val output = ByteArrayOutputStream()
 
-        AdbClient(port, key(context)).use { adb ->
-            adb.connect()
+        withConnection(context, port) { adb ->
             adb.shellCommand("$command 2>&1; printf '\\n__UPDATE_CONTROL_EXIT__%s\\n' \"\$?\"") { bytes ->
                 check(output.size() + bytes.size <= MAX_OUTPUT) { "명령 응답이 너무 깁니다." }
                 output.write(bytes)

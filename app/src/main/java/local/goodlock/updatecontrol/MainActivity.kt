@@ -21,6 +21,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.text.InputType
 import android.text.SpannableString
@@ -40,7 +41,9 @@ import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import local.goodlock.updatecontrol.adb.AdbPairingRequiredException
 import java.io.IOException
+import java.net.ConnectException
 import java.util.concurrent.CancellationException
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
@@ -373,10 +376,11 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun showPairingGuide() {
+    private fun showPairingGuide(renewal: Boolean = false) {
+        val introduction = if (renewal) "Android에서 이전 페어링을 승인하지 않았습니다. 아래 단계로 다시 연결해 주세요.\n\n" else ""
         AlertDialog.Builder(this)
-            .setTitle("페어링 방법")
-            .setMessage("1. 휴대전화를 Wi‑Fi에 연결\n\n" +
+            .setTitle(if (renewal) "무선 디버깅 재페어링" else "페어링 방법")
+            .setMessage(introduction + "1. 휴대전화를 Wi‑Fi에 연결\n\n" +
                 "2. 무선 디버깅 켜고 들어가기\n\n" +
                 "3. ‘페어링 코드로 기기 페어링’ 선택\n\n" +
                 "4. 코드 창을 닫지 않고 알림창 내리기\n\n" +
@@ -575,15 +579,21 @@ class MainActivity : Activity() {
     }
 
     private fun findOperationPort(timeoutSeconds: Long): Int {
-        val found = AtomicInteger(0)
-        val ready = CountDownLatch(1)
-        val search = LocalAdbDiscovery(applicationContext, LocalAdbDiscovery.CONNECT) { port ->
-            if (port != null && found.compareAndSet(0, port)) ready.countDown()
+        val deadline = SystemClock.elapsedRealtime() + TimeUnit.SECONDS.toMillis(timeoutSeconds)
+        while (true) {
+            val remaining = deadline - SystemClock.elapsedRealtime()
+            if (remaining <= 0) break
+            val port = discoverOperationPort(remaining) ?: break
+            try {
+                PackageControl.verifyConnection(applicationContext, port)
+                return port
+            } catch (_: ConnectException) {
+                // The discovery cache can briefly report the port from the previous activation.
+                val retryDelay = minOf(deadline - SystemClock.elapsedRealtime(), DISCOVERY_RETRY_DELAY_MS)
+                if (retryDelay > 0) Thread.sleep(retryDelay)
+            }
         }
-        try {
-            search.start()
-            if (ready.await(timeoutSeconds, TimeUnit.SECONDS)) return found.get()
-        } finally { search.close() }
+
         val request = CompletableFuture<Int>()
         pendingPort = request
         main.post {
@@ -591,6 +601,18 @@ class MainActivity : Activity() {
             else showPortFallback(request)
         }
         return try { request.get() } finally { pendingPort = null }
+    }
+
+    private fun discoverOperationPort(timeoutMillis: Long): Int? {
+        val found = AtomicInteger(0)
+        val ready = CountDownLatch(1)
+        val search = LocalAdbDiscovery(applicationContext, LocalAdbDiscovery.CONNECT) { port ->
+            if (port != null && found.compareAndSet(0, port)) ready.countDown()
+        }
+        try {
+            search.start()
+            return if (ready.await(timeoutMillis, TimeUnit.MILLISECONDS)) found.get() else null
+        } finally { search.close() }
     }
 
     private fun showPortFallback(request: CompletableFuture<Int>) {
@@ -632,6 +654,13 @@ class MainActivity : Activity() {
                 val completed = result.getOrNull()
                 if (completed?.cameraSound != null) cameraSound = completed.cameraSound
                 val failure = result.exceptionOrNull()
+                if (failure is AdbPairingRequiredException) {
+                    preferences.edit().putBoolean(PackageControl.PAIRED, false).apply()
+                    finishChange()
+                    if (!isFinishing && hasWindowFocus()) showPairingGuide(renewal = true)
+                    else showStatus(failure.message.orEmpty())
+                    return@post
+                }
                 val message = when (failure) {
                     null -> checkNotNull(completed).message
                     is CancellationException, is InterruptedException -> null
@@ -716,6 +745,7 @@ class MainActivity : Activity() {
 
     companion object {
         private const val NOTIFICATION_PERMISSION = 10
+        private const val DISCOVERY_RETRY_DELAY_MS = 250L
         private val SURFACE = Color.rgb(243, 245, 248)
         private val BORDER = Color.rgb(221, 228, 239)
         private val TEXT = Color.rgb(22, 34, 54)

@@ -17,6 +17,7 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import javax.net.ssl.SSLException
 import javax.net.ssl.SSLSocket
 
 internal const val LOOPBACK = "127.0.0.1"
@@ -52,12 +53,17 @@ internal class AdbClient(private val port: Int, private val key: AdbKey) : Close
 
         tlsSocket = key.sslContext.socketFactory.createSocket(socket, LOOPBACK, port, true) as SSLSocket
         tlsSocket.soTimeout = SOCKET_TIMEOUT_MS
-        tlsSocket.startHandshake()
-        tlsInputStream = DataInputStream(tlsSocket.inputStream)
-        tlsOutputStream = DataOutputStream(tlsSocket.outputStream)
-        useTls = true
+        try {
+            tlsSocket.startHandshake()
+            tlsInputStream = DataInputStream(tlsSocket.inputStream)
+            tlsOutputStream = DataOutputStream(tlsSocket.outputStream)
+            useTls = true
 
-        check(read().command == A_CNXN) { "무선 디버깅 연결이 승인되지 않았습니다." }
+            // A peer certificate alert can arrive with the first TLS read on TLS 1.3.
+            check(read().command == A_CNXN) { "무선 디버깅 연결이 승인되지 않았습니다." }
+        } catch (failure: SSLException) {
+            throw AdbPairingRequiredException.fromTlsFailure(failure)
+        }
     }
 
     fun shellCommand(command: String, listener: ((ByteArray) -> Unit)?) {
